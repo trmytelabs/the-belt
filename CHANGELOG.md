@@ -2,6 +2,10 @@
 
 ## Unreleased
 
+- three.js moves from 0.186 to 0.187. Its shape simplifier now answers later
+  instead of at once, so the distant traffic waits for it: without that, every
+  far car would quietly have been drawn in full detail. A test with a detailed
+  car now fails if the simplified shape is not used.
 - The live site's Content-Security-Policy lets the game fetch `blob:` URLs,
   where three.js unpacks the textures embedded in its models, so the crew,
   cars and props are textured at https://thebelt.fun instead of plain grey. A
