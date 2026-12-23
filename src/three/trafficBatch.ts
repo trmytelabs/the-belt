@@ -123,14 +123,14 @@ function recentre(geometry: THREE.BufferGeometry): { geometry: THREE.BufferGeome
 }
 
 /** An 1,800-triangle shell of the body for distant cars, in the paint's colour. */
-function shellOf(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
+async function shellOf(parts: THREE.BufferGeometry[]): Promise<THREE.BufferGeometry> {
   const whole = mergeVertices(mergeGeometries(parts.map((part) => { const copy = part.clone(); copy.deleteAttribute('color'); copy.deleteAttribute('normal'); return copy; }), false), 1e-3);
   const triangles = (whole.index ? whole.index.count : whole.attributes.position.count) / 3;
   const vertices = whole.attributes.position.count;
   const remove = Math.max(0, Math.round(vertices * (1 - SHELL_TRIANGLES / Math.max(triangles, 1))));
   // The batches take every geometry the same way: non-indexed, like the baked parts.
   try {
-    const shell = (remove > 0 ? new SimplifyModifier().modify(whole, remove) : whole).toNonIndexed();
+    const shell = (remove > 0 ? await new SimplifyModifier().modify(whole, remove) : whole).toNonIndexed();
     shell.computeVertexNormals();
     return shell;
   } catch {
@@ -145,7 +145,7 @@ function shellOf(parts: THREE.BufferGeometry[]): THREE.BufferGeometry {
  * it is turned to +x and fitted to the same box as the full models, so a
  * batched car stands where its procedural stand-in stood.
  */
-export function bakeVehicleParts(source: THREE.Object3D): VehicleParts {
+export async function bakeVehicleParts(source: THREE.Object3D): Promise<VehicleParts> {
   const model = source.clone(true);
   model.rotation.y = Math.PI / 2;
   model.updateMatrixWorld(true);
@@ -199,7 +199,7 @@ export function bakeVehicleParts(source: THREE.Object3D): VehicleParts {
   const body = merged(paint);
   return {
     paint: body,
-    shell: shellOf([body, ...trim]),
+    shell: await shellOf([body, ...trim]),
     trim: merged(trim),
     lights: merged(lights),
     tails: merged(tails),
@@ -248,9 +248,11 @@ export class TrafficBatch {
     this.capacity = capacity;
     this.root.name = 'traffic-batch';
     this.root.userData.keep = true;
-    this.ready = loader().then((scenes) => {
+    this.ready = loader().then(async (scenes) => {
       if (this.disposed || !scenes.length) return false;
-      this.build(scenes.map((scene) => bakeVehicleParts(scene)));
+      const parts = await Promise.all(scenes.map((scene) => bakeVehicleParts(scene)));
+      if (this.disposed) return false; // the drive can end while the parts are baking
+      this.build(parts);
       return true;
     }).catch((error: unknown) => { console.warn('Traffic sedans unavailable; keeping the procedural cars', error); return false; });
   }

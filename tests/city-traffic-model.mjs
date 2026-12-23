@@ -34,8 +34,8 @@ function sedanScene(longer = 0) {
   return scene;
 }
 
-test('a sedan bakes into paint, trim, head and tail lamps, four wheels and a shell, fitted to the full models\' box', () => {
-  const parts = bakeVehicleParts(sedanScene());
+test('a sedan bakes into paint, trim, head and tail lamps, four wheels and a shell, fitted to the full models\' box', async () => {
+  const parts = await bakeVehicleParts(sedanScene());
   assert.ok(parts.paint.attributes.position.count > 0 && parts.trim.attributes.position.count > 0 && parts.lights.attributes.position.count > 0);
   assert.ok(parts.tails.attributes.position.count > 0 && parts.tails.attributes.color, 'the tail lamps bake apart, so they can brighten for braking');
   assert.equal(parts.wheels.length, 4, 'four wheels, the rear pair split from one node');
@@ -57,9 +57,25 @@ test('a sedan bakes into paint, trim, head and tail lamps, four wheels and a she
   assert.ok(shellTriangles <= 700, `the shell is small: ${shellTriangles} triangles`);
 });
 
-test('a braking car brightens its tail lamps and lets them dim again', () => {
+test('a detailed sedan gets a much lighter shell for the distance, not a copy of itself', async () => {
+  const scene = sedanScene();
+  const paint = new THREE.MeshStandardMaterial();
+  paint.name = 'Blue';
+  const shape = new THREE.SphereGeometry(1, 96, 64);
+  shape.applyMatrix4(new THREE.Matrix4().makeScale(0.75, 0.55, 1.9));
+  const panel = new THREE.Mesh(shape, paint);
+  panel.position.y = 0.6;
+  scene.add(panel);
+  const parts = await bakeVehicleParts(scene);
+  const count = (g) => (g.index ? g.index.count : g.attributes.position.count) / 3;
+  assert.ok(count(parts.paint) > 10000, `the body is detailed: ${count(parts.paint)} triangles`);
+  assert.ok(count(parts.shell) <= 3000, `the shell is simplified: ${count(parts.shell)} triangles`);
+  assert.ok(count(parts.shell) > 200, 'and still a car');
+});
+
+test('a braking car brightens its tail lamps and lets them dim again', async () => {
   const batch = new TrafficBatch(4, async () => []);
-  batch.build([bakeVehicleParts(sedanScene())]);
+  batch.build([await bakeVehicleParts(sedanScene())]);
   const tails = batch.root.children.find((c) => c.name === 'traffic-batch-tails');
   const camera = new THREE.Object3D();
   const colour = new THREE.Color();
@@ -76,9 +92,9 @@ test('a braking car brightens its tail lamps and lets them dim again', () => {
   assert.ok(near(colour, TAIL_RUNNING), 'dim again when it drives on');
 });
 
-test('the batch places cars, rolls their wheels and switches detail with distance', () => {
+test('the batch places cars, rolls their wheels and switches detail with distance', async () => {
   const batch = new TrafficBatch(6, async () => []);
-  batch.build([bakeVehicleParts(sedanScene()), bakeVehicleParts(sedanScene(0.3))]);
+  batch.build([await bakeVehicleParts(sedanScene()), await bakeVehicleParts(sedanScene(0.3))]);
   assert.ok(batch.built);
   assert.equal(batch.root.children.length, 4, 'paint, trim, headlamp and tail-lamp batches');
   const camera = new THREE.Object3D();

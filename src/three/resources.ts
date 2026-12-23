@@ -19,7 +19,8 @@ export function disposeObject3D(root: THREE.Object3D): void {
         for (const value of Object.values(material)) if (value instanceof THREE.Texture && value.userData.shared !== true) textures.add(value);
       }
     }
-    if (object instanceof THREE.Light) object.shadow?.dispose();
+    // Only the lights that cast shadows have one.
+    if (object instanceof THREE.Light) (object as THREE.Light & { shadow?: THREE.LightShadow }).shadow?.dispose();
   });
   for (const geometry of geometries) geometry.dispose();
   for (const material of materials) material.dispose();
